@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 interface ExplorePageProps {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 /** Reads /explore?category=trek style params from the homepage links. */
@@ -37,6 +37,7 @@ function readInitialQuery(raw: string | string[] | undefined): string | undefine
 }
 
 export default async function ExplorePage({ searchParams }: ExplorePageProps) {
+  const resolvedSearchParams = await searchParams;
   // Real published-place counts for the header metrics and category chips.
   // On failure the counts are unknown (null) and the UI omits numeric claims
   // instead of showing stale numbers.
@@ -44,8 +45,8 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
 
   return (
     <ExploreDiscovery
-      initialCategory={readInitialCategory(searchParams.category)}
-      initialQuery={readInitialQuery(searchParams.q)}
+      initialCategory={readInitialCategory(resolvedSearchParams.category)}
+      initialQuery={readInitialQuery(resolvedSearchParams.q)}
       categoryCounts={categoryCounts}
     />
   );

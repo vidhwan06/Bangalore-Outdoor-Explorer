@@ -16,7 +16,8 @@ import {
   type PlaceDetailResult,
   type CreatePlaceInput,
 } from './repositories';
-import { placeCreateSchema, type PlaceCreateInput } from '@/lib/validation/schemas';
+import { placeCreateSchema } from '@/lib/validation/schemas';
+import type { place_category, place_status } from '@prisma/client';
 
 export interface NearbySearchInput {
   latitude: number;
@@ -24,8 +25,8 @@ export interface NearbySearchInput {
   radiusMeters: number;
   limit?: number;
   offset?: number;
-  category?: string;
-  status?: string;
+  category?: place_category;
+  status?: place_status;
   difficulty?: number;
 }
 
@@ -36,8 +37,8 @@ export interface BoundsSearchInput {
   west: number;
   limit?: number;
   offset?: number;
-  category?: string;
-  status?: string;
+  category?: place_category;
+  status?: place_status;
   difficulty?: number;
 }
 
@@ -78,8 +79,8 @@ export const placeService = {
       radiusMeters,
       limit,
       offset,
-      category: input.category as any,
-      status: input.status as any,
+      category: input.category,
+      status: input.status,
       difficulty: input.difficulty,
     };
 
@@ -106,8 +107,8 @@ export const placeService = {
       west: input.west,
       limit,
       offset,
-      category: input.category as any,
-      status: input.status as any,
+      category: input.category,
+      status: input.status,
       difficulty: input.difficulty,
     };
 
@@ -158,7 +159,7 @@ export const placeService = {
    * Create a new place with validation.
    * Validates input using placeCreateSchema, then calls repository createPlace.
    */
-  async createPlace(input: PlaceCreateInput, userId?: string): Promise<PlaceResult> {
+  async createPlace(input: unknown, userId?: string): Promise<PlaceResult> {
     const validated = placeCreateSchema.parse(input);
     return createPlace({ ...validated, createdById: userId });
   },
@@ -167,7 +168,7 @@ export const placeService = {
    * Upsert a place by slug: inserts if not exists, updates if exists.
    * Validates input using placeCreateSchema, then calls repository upsertPlace.
    */
-  async upsertPlace(input: PlaceCreateInput, userId?: string): Promise<{ place: PlaceResult; created: boolean }> {
+  async upsertPlace(input: unknown, userId?: string): Promise<{ place: PlaceResult; created: boolean }> {
     const validated = placeCreateSchema.parse(input);
     return upsertPlace({ ...validated, createdById: userId });
   },

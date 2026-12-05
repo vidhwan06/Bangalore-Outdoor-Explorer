@@ -78,7 +78,7 @@ afterAll(async () => {
 /** Invokes the route handler for a slug, as Next.js would. */
 async function requestDetail(slug: string): Promise<Response> {
   const request = new NextRequest(`http://localhost${buildPlaceDetailUrl(slug)}`);
-  return GET(request, { params: { slug } });
+  return GET(request, { params: Promise.resolve({ slug }) });
 }
 
 function headersOf(response: Response): Record<string, string> {

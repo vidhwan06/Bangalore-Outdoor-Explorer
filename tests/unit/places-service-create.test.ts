@@ -102,7 +102,7 @@ describe('Place Service - createPlace', () => {
 
   it('rejects invalid input (missing required fields)', async () => {
     await expect(
-      placeService.createPlace({ name: 'Test' } as any)
+      placeService.createPlace({ name: 'Test' })
     ).rejects.toThrow(); // Zod validation error
 
     expect(mockCreatePlace).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('Place Service - createPlace', () => {
 
   it('rejects invalid category', async () => {
     await expect(
-      placeService.createPlace({ ...validInput, category: 'INVALID' as any })
+      placeService.createPlace({ ...validInput, category: 'INVALID' })
     ).rejects.toThrow();
 
     expect(mockCreatePlace).not.toHaveBeenCalled();
@@ -301,7 +301,7 @@ describe('Place Service - upsertPlace', () => {
 
   it('validates input using placeCreateSchema before calling repository', async () => {
     await expect(
-      placeService.upsertPlace({ name: 'Test' } as any)
+      placeService.upsertPlace({ name: 'Test' })
     ).rejects.toThrow();
 
     expect(mockUpsertPlace).not.toHaveBeenCalled();

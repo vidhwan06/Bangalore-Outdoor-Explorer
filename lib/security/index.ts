@@ -2,6 +2,7 @@
 // Rate limiting, input sanitization, validation helpers
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 // Rate limiting store (in-memory for dev, Redis for production)
@@ -30,7 +31,14 @@ export function rateLimit(config: RateLimitConfig) {
     resetAt: number;
     headers: Record<string, string>;
   }> {
-    const identifier = key || request.ip || 'anonymous';
+    // Only consume a proxy-provided address when the deployment explicitly
+    // guarantees that its trusted edge strips client values and sets x-real-ip.
+    // Otherwise all requests without an application-supplied key share the
+    // anonymous bucket; client-controlled forwarding headers are never trusted.
+    const proxyAddress = process.env.TRUSTED_PROXY === 'true'
+      ? request.headers.get('x-real-ip')
+      : null;
+    const identifier = key || (proxyAddress && isIP(proxyAddress) ? proxyAddress : 'anonymous');
     const fullKey = `${keyPrefix}:${identifier}`;
     const now = Date.now();
 

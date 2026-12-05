@@ -13,8 +13,14 @@ jest.mock('@/features/places/services', () => ({
 
 const mockGetBySlug = placeService.getBySlug as jest.MockedFunction<typeof placeService.getBySlug>;
 
-function pageProps(slug: string, searchParams?: PlacePageProps['searchParams']): PlacePageProps {
-  return { params: { slug }, searchParams };
+function pageProps(
+  slug: string,
+  searchParams?: Awaited<PlacePageProps['searchParams']>
+): PlacePageProps {
+  return {
+    params: Promise.resolve({ slug }),
+    searchParams: searchParams ? Promise.resolve(searchParams) : undefined,
+  };
 }
 
 describe('/places/[slug] page', () => {

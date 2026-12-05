@@ -8,9 +8,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ExploreDiscovery } from '@/components/explore/ExploreDiscovery';
 import { makeNearbyPlace, makeNearbyResponse } from '../fixtures/nearby-places';
-
 jest.mock('@/components/map/PlaceMapInner', () => {
-  const React = require('react');
+  // Jest hoists this factory ahead of imports; requiring React inside the
+  // factory avoids capturing an import binding before module initialization.
+  const React = require('react') as typeof import('react');
   return {
     __esModule: true,
     default: (props: {

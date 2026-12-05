@@ -78,7 +78,7 @@ async function importPlaces(filePath: string, userId?: string): Promise<ImportSu
   const results: ImportResult[] = [];
   let created = 0;
   let updated = 0;
-  let skipped = 0;
+  const skipped = 0;
   let failed = 0;
 
   for (const [index, record] of raw.entries()) {

@@ -3,6 +3,7 @@
 // { north, south, east, west } payload — and that nothing else fires it.
 
 import { act, render } from '@testing-library/react';
+import { useEffect } from 'react';
 import L from 'leaflet';
 import { MapContainer, useMap } from 'react-leaflet';
 import { MapBoundsReporter } from '@/components/map/MapBoundsReporter';
@@ -11,7 +12,13 @@ import type { MapBounds } from '@/features/places/bounds';
 let mapInstance: L.Map | null = null;
 
 function MapGrabber() {
-  mapInstance = useMap();
+  const map = useMap();
+  useEffect(() => {
+    mapInstance = map;
+    return () => {
+      if (mapInstance === map) mapInstance = null;
+    };
+  }, [map]);
   return null;
 }
 
