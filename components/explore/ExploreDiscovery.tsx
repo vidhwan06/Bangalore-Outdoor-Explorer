@@ -65,7 +65,9 @@ export function ExploreDiscovery({
     difficulty: '',
   });
 
-  const [status, setStatus] = useState<DiscoveryStatus>('idle');
+  const [status, setStatus] = useState<DiscoveryStatus>(() =>
+    normalizeSearchQuery(initialQuery) ? 'loading' : 'idle'
+  );
   // Raw result set from the API; the visible list/map is derived from this
   // through the free-text query filter so both always show the same places.
   const [allPlaces, setAllPlaces] = useState<NearbyPlace[]>([]);
@@ -166,7 +168,7 @@ export function ExploreDiscovery({
 
   /** Radius search against an explicit set of form values. */
   const executeSearch = useCallback(
-    async (nextValues: DiscoveryFormValues) => {
+    async (nextValues: DiscoveryFormValues, initialAutoSearch = false) => {
       const validated = validateDiscoveryLocation({
         latitude: nextValues.latitude,
         longitude: nextValues.longitude,
@@ -180,10 +182,12 @@ export function ExploreDiscovery({
       cancelViewportSearch();
       const sequence = ++resultsSequenceRef.current;
 
-      setFieldErrors({});
-      setLocationMessage(null);
-      setErrorMessage(null);
-      setStatus('loading');
+      if (!initialAutoSearch) {
+        setFieldErrors({});
+        setLocationMessage(null);
+        setErrorMessage(null);
+        setStatus('loading');
+      }
 
       const filters = parseFilterValues({
         category: nextValues.category,
@@ -234,7 +238,10 @@ export function ExploreDiscovery({
     if (autoSearchRanRef.current) return;
     if (!activeQuery) return;
     autoSearchRanRef.current = true;
-    void executeSearch(values);
+    // Synchronize the initial URL query with the nearby-search API once; this
+    // effect is guarded against duplicate requests and executeSearch owns aborts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void executeSearch(values, true);
   }, [activeQuery, executeSearch, values]);
 
   /** Map viewport settled -> debounced bounds search with the active filters. */

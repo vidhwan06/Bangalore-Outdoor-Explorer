@@ -21,8 +21,7 @@ import { rateLimiters } from '@/lib/security';
 import { insertTestPlace, deleteTestPlaces, purgeTestPlaces } from '@/tests/db-setup';
 
 /**
- * The search rate limiter keys on `request.ip`, which NextRequest only populates
- * behind a real server, so every in-process request shares the single
+ * Without TRUSTED_PROXY, in-process requests share the single anonymous bucket;
  * `anonymous` bucket. At 30 requests/minute a database-backed suite exhausts it
  * long before it finishes, and unrelated assertions would fail with 429.
  *

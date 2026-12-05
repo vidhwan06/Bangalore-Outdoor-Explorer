@@ -6,9 +6,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlaceMap } from '@/components/map/PlaceMap';
 import { MAP_TEST_POINTS } from '../fixtures/map-places';
+import * as mockReact from 'react';
 
 jest.mock('@/components/map/PlaceMapInner', () => {
-  const React = require('react');
   return {
     __esModule: true,
     default: (props: {
@@ -20,7 +20,7 @@ jest.mock('@/components/map/PlaceMapInner', () => {
         west: number;
       }) => void;
     }) =>
-      React.createElement(
+      mockReact.createElement(
         'button',
         {
           type: 'button',

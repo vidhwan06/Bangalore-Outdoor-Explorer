@@ -24,11 +24,12 @@ import { handleApiError, NotFoundError, rateLimiters } from '@/lib/security';
 
 /** Route context, per the Next.js App Router handler signature. */
 export interface PlaceDetailRouteContext {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export async function GET(request: NextRequest, { params }: PlaceDetailRouteContext) {
   try {
+    const { slug } = await params;
     // A detail lookup is a plain API read, not a search, so it uses the general
     // api limiter rather than the stricter search budget the list endpoints use.
     const rateLimitResult = await rateLimiters.api(request);
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest, { params }: PlaceDetailRouteCont
     // not a query string, so it is validated directly rather than via
     // safeParse on a params object. A well-formed but unknown slug is a 404;
     // a malformed one is a 400, matching the sibling list routes.
-    const parsedSlug = placeSlugSchema.safeParse(params.slug);
+    const parsedSlug = placeSlugSchema.safeParse(slug);
     if (!parsedSlug.success) {
       return NextResponse.json(
         { error: 'Validation failed', issues: parsedSlug.error.issues },

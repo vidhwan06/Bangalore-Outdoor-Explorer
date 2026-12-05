@@ -11,8 +11,8 @@ import { calculateDistance, truncate } from '@/lib/utils';
 import { PlaceDetails } from '@/components/places/PlaceDetails';
 
 export interface PlacePageProps {
-  params: { slug: string };
-  searchParams?: { [key: string]: string | string[] | undefined };
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 /**
@@ -33,7 +33,7 @@ async function loadPlace(slug: string) {
 }
 
 /** Reads the discovery origin (?lat=&lng=) when it is valid. */
-function readOrigin(searchParams?: PlacePageProps['searchParams']) {
+function readOrigin(searchParams?: Awaited<PlacePageProps['searchParams']>) {
   const lat = searchParams?.lat;
   const lng = searchParams?.lng;
   if (typeof lat !== 'string' || typeof lng !== 'string') return null;
@@ -43,7 +43,8 @@ function readOrigin(searchParams?: PlacePageProps['searchParams']) {
 }
 
 export async function generateMetadata({ params }: PlacePageProps): Promise<Metadata> {
-  const place = await loadPlace(params.slug);
+  const { slug } = await params;
+  const place = await loadPlace(slug);
   if (!place) {
     return { title: 'Place not found' };
   }
@@ -60,10 +61,14 @@ export async function generateMetadata({ params }: PlacePageProps): Promise<Meta
 }
 
 export default async function PlacePage({ params, searchParams }: PlacePageProps) {
-  const place = await loadPlace(params.slug);
+  const [{ slug }, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams ?? Promise.resolve(undefined),
+  ]);
+  const place = await loadPlace(slug);
   if (!place) notFound();
 
-  const origin = readOrigin(searchParams);
+  const origin = readOrigin(resolvedSearchParams);
   const distanceMeters = origin
     ? Math.round(
         calculateDistance(place.latitude, place.longitude, origin.latitude, origin.longitude)
