@@ -302,7 +302,7 @@ export const profileUpdateSchema = z.object({
   bio: z.string().max(500).optional(),
   location: z.string().max(100).optional(),
   website: z.string().url().optional(),
-  preferences: z.record(z.unknown()).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
 });
 
 // ============================================
@@ -329,7 +329,7 @@ export const communitySubmissionCreateSchema = z.object({
   ]),
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(5000),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
   photos: z.array(z.string().url()).max(10).default([]),
 });
 
