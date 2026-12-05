@@ -22,24 +22,25 @@ describe('FeaturedPlaces', () => {
     );
   });
 
-  it('converts the stored distance so the card distance chip displays', () => {
+  it('displays trail distance on the card when available', () => {
     render(
       <FeaturedPlaces
-        places={[makeNearbyPlace({ id: '1', name: 'Nandi Hills', distanceMeters: 40000 })]}
+        places={[makeNearbyPlace({ id: '1', name: 'Nandi Hills', trailDistanceKm: 8 })]}
       />
     );
 
-    expect(screen.getByTitle('Distance from Bengaluru')).toHaveTextContent('40.0 km');
+    // Trail distance is shown on the card
+    expect(screen.getByText(/8.*km.*trail/)).toBeInTheDocument();
   });
 
-  it('describes the actual data (open places near Bengaluru, closest first)', () => {
+  it('describes the actual data (featured places near Bengaluru)', () => {
     render(<FeaturedPlaces places={[makeNearbyPlace()]} />);
 
     expect(
-      screen.getByRole('heading', { name: 'Open Destinations Near Bengaluru' })
+      screen.getByRole('heading', { name: 'Featured near Bengaluru' })
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Places currently marked open within 50 km of the city centre — closest first.')
+      screen.getByText(/Iconic spots, hidden granite crags/)
     ).toBeInTheDocument();
   });
 
@@ -56,12 +57,14 @@ describe('FeaturedPlaces', () => {
     );
   });
 
-  it('links only to the real explore page (no nonexistent sort modes)', () => {
-    render(<FeaturedPlaces places={[makeNearbyPlace()]} />);
+  it('links only to real place pages and the explore page', () => {
+    render(<FeaturedPlaces places={[makeNearbyPlace({ slug: 'nandi-hills' })]} />);
 
     expect(document.querySelector('a[href="/explore?sort=popularity"]')).toBeNull();
-    for (const link of screen.getAllByRole('link', { name: /View All/ })) {
-      expect(link).toHaveAttribute('href', '/explore');
+    // All place links point to real detail pages
+    const placeLinks = screen.getAllByRole('link', { name: /View / });
+    for (const link of placeLinks) {
+      expect(link).toHaveAttribute('href', expect.stringMatching(/^\/places\//));
     }
   });
 });

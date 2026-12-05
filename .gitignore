@@ -56,3 +56,5 @@ Desktop.ini
 
 # Design reference artifacts
 stitch-reference*
+# Generated browser audit artifacts
+/browser-audit/

@@ -20,7 +20,6 @@ beforeEach(() => {
 function clickSearch() {
   fireEvent.click(screen.getByRole('button', { name: /search places/i }));
 }
-
 describe('ExploreDiscovery', () => {
   it('shows the initial state without calling the API', () => {
     render(<ExploreDiscovery />);
@@ -287,5 +286,66 @@ describe('ExploreDiscovery — Mobile Map/List Toggle (Phase 2C.3C)', () => {
     // Results should still be there
     expect(screen.getByRole('heading', { level: 3, name: 'Test Peak' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Second' })).toBeInTheDocument();
+  });
+});
+
+describe('ExploreDiscovery — homepage search handoff', () => {
+  const places = [
+    makeNearbyPlace({ id: 'nandi', name: 'Nandi Hills', slug: 'nandi-hills' }),
+    makeNearbyPlace({
+      id: 'skandagiri',
+      name: 'Skandagiri',
+      slug: 'skandagiri',
+      category: 'TREK',
+      shortDescription: 'Night trek to a hill fort',
+    }),
+  ];
+
+  beforeEach(() => {
+    mockFetch.mockResolvedValue(okResponse(makeNearbyResponse(places, { count: 2 })));
+  });
+
+  it('runs the search automatically and shows the submitted query', async () => {
+    render(<ExploreDiscovery initialQuery="nandi" />);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /matching .nandi./i })
+    ).toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Search destinations')).toHaveValue('nandi');
+  });
+
+  it('filters results so only matching destinations are shown', async () => {
+    render(<ExploreDiscovery initialQuery="nandi" />);
+
+    await screen.findByRole('heading', { level: 2, name: /matching .nandi./i });
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Nandi Hills' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Skandagiri' })).not.toBeInTheDocument();
+  });
+
+  it('normalizes a query with surrounding and repeated whitespace', async () => {
+    render(<ExploreDiscovery initialQuery="  nandi   hills  " />);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /matching .nandi hills./i })
+    ).toBeInTheDocument();
+  });
+
+  it('does not auto-search or filter for an empty query', () => {
+    render(<ExploreDiscovery initialQuery="   " />);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: /ready when you are/i })
+    ).toBeInTheDocument();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('shows a query-specific empty state when nothing matches', async () => {
+    render(<ExploreDiscovery initialQuery="nonexistent" />);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /no places match .nonexistent./i })
+    ).toBeInTheDocument();
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '@/components/explore/DiscoveryControls';
 
 const baseValues: DiscoveryFormValues = {
+  query: '',
   latitude: '12.9716',
   longitude: '77.5946',
   radiusMeters: 10000,

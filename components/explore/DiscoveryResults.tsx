@@ -10,6 +10,8 @@ export type DiscoveryStatus = 'idle' | 'loading' | 'success' | 'error';
 export interface DiscoveryResultsProps {
   status: DiscoveryStatus;
   places: NearbyPlace[];
+  /** Active free-text query (already normalized); shown in headings/empty state. */
+  query?: string;
   /** Total matches reported by the API (may exceed places.length). */
   totalCount: number | null;
   radiusMeters: number;
@@ -114,16 +116,18 @@ function ErrorState({
   );
 }
 
-function EmptyState({ mode }: { mode: DiscoveryResultMode }) {
+function EmptyState({ mode, query }: { mode: DiscoveryResultMode; query?: string }) {
   return (
     <div className="card p-8 text-center">
       <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-50">
-        No places found in this area
+        {query ? `No places match “${query}”` : 'No places found in this area'}
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-surface-600 dark:text-surface-400">
-        {mode === 'bounds'
-          ? 'Try panning or zooming the map, or clear the category and difficulty filters. Destinations are added as they are verified, so coverage grows over time.'
-          : 'Try a wider radius, or clear the category and difficulty filters. Destinations are added as they are verified, so coverage grows over time.'}
+        {query
+          ? 'Try a different search term, a wider radius, or clear the category and difficulty filters.'
+          : mode === 'bounds'
+            ? 'Try panning or zooming the map, or clear the category and difficulty filters. Destinations are added as they are verified, so coverage grows over time.'
+            : 'Try a wider radius, or clear the category and difficulty filters. Destinations are added as they are verified, so coverage grows over time.'}
       </p>
     </div>
   );
@@ -132,6 +136,7 @@ function EmptyState({ mode }: { mode: DiscoveryResultMode }) {
 export function DiscoveryResults({
   status,
   places,
+  query,
   totalCount,
   radiusMeters,
   origin,
@@ -153,23 +158,34 @@ export function DiscoveryResults({
       {status === 'idle' && <IdleState />}
       {status === 'loading' && <LoadingState />}
       {status === 'error' && <ErrorState errorMessage={errorMessage ?? null} onRetry={onRetry} />}
-      {status === 'success' && places.length === 0 && <EmptyState mode={mode} />}
+      {status === 'success' && places.length === 0 && <EmptyState mode={mode} query={query} />}
       {status === 'success' && places.length > 0 && (
         <>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-50">
-              {mode === 'bounds' ? (
-                <>
-                  {count} {count === 1 ? 'place' : 'places'} in this area
-                </>
-              ) : (
-                <>
-                  {count} {count === 1 ? 'place' : 'places'} within {formatRadius(radiusMeters)}
-                </>
-              )}
-            </h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded bg-surface-container-low px-space-md py-space-sm">
+            <div className="flex items-center gap-space-xs">
+              <h2 className="font-title-md text-title-md font-semibold text-on-surface">
+                {query ? (
+                  <>
+                    {count} {count === 1 ? 'place' : 'places'} matching “{query}”
+                    {mode === 'bounds' ? ' in this area' : ` within ${formatRadius(radiusMeters)}`}
+                  </>
+                ) : mode === 'bounds' ? (
+                  <>
+                    {count} {count === 1 ? 'place' : 'places'} in this area
+                  </>
+                ) : (
+                  <>
+                    {count} {count === 1 ? 'place' : 'places'} within {formatRadius(radiusMeters)}
+                  </>
+                )}
+              </h2>
+              <span className="font-label-technical text-label-technical text-outline-variant">•</span>
+              <span className="font-label-technical text-label-technical text-secondary">
+                DECCAN EXPLORER MAP
+              </span>
+            </div>
             {count > places.length && (
-              <p className="text-sm text-surface-500 dark:text-surface-400">
+              <p className="font-label-technical text-label-technical text-on-surface-variant">
                 {mode === 'bounds'
                   ? `Showing ${showingCount} of ${count}`
                   : `Showing the ${places.length} closest`}
@@ -177,7 +193,8 @@ export function DiscoveryResults({
             )}
           </div>
 
-          <ul className="grid gap-4 sm:grid-cols-2">
+          {/* Single column: cards carry a media tile and need the full panel width */}
+          <ul className="grid gap-4">
             {places.map((place) => (
               <li key={place.id}>
                 <NearbyPlaceCard

@@ -7,9 +7,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, Marker, TileLayer, Tooltip } from 'react-leaflet';
 import type { MapPlaceLocation, MapPlacePoint } from '@/features/places/map-places';
+import type { MapBounds } from '@/features/places/bounds';
 import { MapBoundsReporter } from './MapBoundsReporter';
 import type { PlaceMapCenter, PlaceMapProps } from './PlaceMap';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMap } from 'react-leaflet';
 
 type PlottablePlace = Omit<MapPlacePoint, 'location'> & {
   location: Extract<MapPlaceLocation, { latitude: number }>;
@@ -18,6 +20,15 @@ type PlottablePlace = Omit<MapPlacePoint, 'location'> & {
 function isPlottable(place: MapPlacePoint): place is PlottablePlace {
   return place.location.kind !== 'unavailable';
 }
+
+/**
+ * Programmatic view changes (auto-fit, size invalidation) fire `moveend` too —
+ * synchronously, or right after a short pan/zoom animation. Their bounds must
+ * never start a viewport search (only user moves may), so bounds reporting is
+ * suppressed for this window after each programmatic change. The window
+ * self-expires, so a missed event can never swallow a later user move.
+ */
+const PROGRAMMATIC_MOVE_SUPPRESSION_MS = 1000;
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -153,6 +164,19 @@ function clusterPlaces(
   return result;
 }
 
+/**
+ * Reports map readiness from inside MapContainer: react-leaflet exposes the
+ * map instance through context only after its own effect runs, so a parent
+ * mount-time ref check never sees it. Renders nothing.
+ */
+function MapReadySignal({ onReady }: { onReady: (map: L.Map) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    onReady(map);
+  }, [map, onReady]);
+  return null;
+}
+
 export default function PlaceMapInner({
   places,
   center,
@@ -179,35 +203,54 @@ export default function PlaceMapInner({
     [plottablePlaces, currentZoom, selectedPlaceId]
   );
 
-  // Set mapReady after the map ref is attached (useLayoutEffect avoids act warnings).
-  useLayoutEffect(() => {
-    if (mapRef.current) {
-      setMapReady(true);
-    }
+  // react-leaflet creates the map inside its own effect and only exposes it on
+  // a later commit, so a mount-only effect here would miss the ref and
+  // mapReady would never flip. A child inside MapContainer reports readiness
+  // through useMap() instead (and pins the ref at the same moment).
+  const handleMapReady = useCallback((map: L.Map) => {
+    mapRef.current = map;
+    // Track zoom for clustering — wired here because the ref only exists now
+    // (a mount-time effect would run before react-leaflet exposes the map).
+    setCurrentZoom(map.getZoom());
+    map.on('zoomend', () => setCurrentZoom(map.getZoom()));
+    setMapReady(true);
   }, []);
 
-  // Track zoom level for clustering
+  // Programmatic view changes (auto-fit, size invalidation) fire moveend too;
+  // their bounds must not start a viewport search — only user moves may.
+  const programmaticMoveUntilRef = useRef(0);
+  const beginProgrammaticMove = useCallback(() => {
+    programmaticMoveUntilRef.current = Date.now() + PROGRAMMATIC_MOVE_SUPPRESSION_MS;
+  }, []);
+  const reportBoundsChange = useCallback(
+    (bounds: MapBounds) => {
+      if (Date.now() < programmaticMoveUntilRef.current) return;
+      onBoundsChange?.(bounds);
+    },
+    [onBoundsChange]
+  );
+
+  // Keep the map in sync with its container:
+  // - invalidate once when the map becomes visible after being hidden
+  //   (mobile Map/List toggle — a hidden container measures 0x0);
+  // - observe the container for later size changes (layout shifts are not
+  //   window resizes, so leaflet's own resize handling does not catch them).
+  // Never invalidate while hidden — a 0x0 measurement would corrupt the view.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
-    setCurrentZoom(map.getZoom());
-    map.on('zoomend', () => {
-      setCurrentZoom(map.getZoom());
-    });
-    return () => {
-      map.off('zoomend');
-    };
-  }, []);
+    if (!mapReady || !map || !isVisible) return;
 
-  // Invalidate map size when:
-  // - mapReady becomes true (initial mount)
-  // - isVisible transitions to true (map becomes visible after being hidden)
-  // Only runs when the map is both ready AND visible.
-  useEffect(() => {
-    if (mapReady && isVisible && mapRef.current) {
-      mapRef.current.invalidateSize();
-    }
-  }, [mapReady, isVisible]);
+    beginProgrammaticMove();
+    map.invalidateSize();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      beginProgrammaticMove();
+      map.invalidateSize();
+    });
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [mapReady, isVisible, beginProgrammaticMove]);
 
   // One-time fitBounds to the current markers after the map initializes.
   useEffect(() => {
@@ -220,8 +263,9 @@ export default function PlaceMapInner({
       fitBoundsDoneRef.current = true;
       return;
     }
-    if (!mapReady || !mapRef.current) {
-      // Map not ready yet; will retry when mapReady becomes true.
+    if (!mapReady || !mapRef.current || !isVisible) {
+      // Map not ready yet, or hidden (a 0x0 container cannot be fitted);
+      // the effect retries when the map becomes ready and visible.
       return;
     }
 
@@ -232,6 +276,8 @@ export default function PlaceMapInner({
 
     const bounds = L.latLngBounds(latLngs);
 
+    // The fit fires moveend too — suppress bounds reporting for it.
+    beginProgrammaticMove();
     if (plottablePlaces.length === 1) {
       // Single marker: center on it with a sensible zoom.
       mapRef.current.setView(latLngs[0], 13);
@@ -242,7 +288,7 @@ export default function PlaceMapInner({
 
     fitBoundsDoneRef.current = true;
     onFitBoundsComplete?.();
-  }, [fitBounds, plottablePlaces, onFitBoundsComplete, mapReady]);
+  }, [fitBounds, plottablePlaces, onFitBoundsComplete, mapReady, isVisible, beginProgrammaticMove]);
 
   return (
     // center/zoom are the map's initial view (react-leaflet ignores later changes);
@@ -253,11 +299,12 @@ export default function PlaceMapInner({
       zoom={resolvedZoom}
       className="h-full w-full"
     >
+      <MapReadySignal onReady={handleMapReady} />
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       />
-      <MapBoundsReporter onBoundsChange={onBoundsChange} />
+      <MapBoundsReporter onBoundsChange={reportBoundsChange} />
       
       {clusteredItems.map((item, index) => {
         if (item.type === 'marker') {

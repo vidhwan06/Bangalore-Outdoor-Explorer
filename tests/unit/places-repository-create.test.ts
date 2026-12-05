@@ -86,6 +86,7 @@ describe('Places Repository - createPlace', () => {
         hasNetwork: false,
         permitRequired: false,
         trailDistanceKm: null,
+        elevationM: null,
         primaryPhotoUrl: null,
       }]); // SELECT from findPlaceById
     mockSetPlaceLocation.mockResolvedValue(undefined);
@@ -122,6 +123,7 @@ describe('Places Repository - createPlace', () => {
         hasNetwork: false,
         permitRequired: false,
         trailDistanceKm: null,
+        elevationM: null,
         primaryPhotoUrl: null,
       }]);
     mockSetPlaceLocation.mockResolvedValue(undefined);
@@ -159,6 +161,7 @@ describe('Places Repository - createPlace', () => {
         hasNetwork: false,
         permitRequired: false,
         trailDistanceKm: null,
+        elevationM: null,
         primaryPhotoUrl: null,
       }]);
     mockSetPlaceLocation.mockResolvedValue(undefined);
@@ -198,6 +201,7 @@ describe('Places Repository - createPlace', () => {
         hasNetwork: false,
         permitRequired: false,
         trailDistanceKm: null,
+        elevationM: null,
         primaryPhotoUrl: null,
       }]);
     mockSetPlaceLocation.mockResolvedValue(undefined);
@@ -315,6 +319,7 @@ describe('Places Repository - createPlace', () => {
         hasNetwork: false,
         permitRequired: false,
         trailDistanceKm: null,
+        elevationM: null,
         primaryPhotoUrl: null,
       }]);
     mockSetPlaceLocation.mockResolvedValue(undefined);

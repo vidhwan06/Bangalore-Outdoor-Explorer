@@ -40,6 +40,8 @@ export const nearbyPlaceSchema = z.object({
   hasNetwork: z.boolean(),
   permitRequired: z.boolean(),
   trailDistanceKm: z.number().nullable(),
+  elevationM: z.number().int().nullable(),
+  distanceKm: z.number().optional(),
   // Derived at query time from PlacePhoto. Always present; NULL when the place
   // has no photos yet (which is every place today).
   primaryPhotoUrl: z.string().nullable(),

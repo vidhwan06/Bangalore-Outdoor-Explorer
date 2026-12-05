@@ -6,7 +6,9 @@ import {
   MAX_RADIUS_METERS,
   PLACE_CATEGORY_LABELS,
   RADIUS_OPTIONS,
+  filterPlacesByQuery,
   formatRadius,
+  normalizeSearchQuery,
   parseFilterValues,
   validateDiscoveryLocation,
 } from '@/features/places/discovery';
@@ -35,6 +37,61 @@ describe('discovery filter options', () => {
   it('offers a clearable difficulty entry plus levels 1 to 5', () => {
     expect(DIFFICULTY_OPTIONS[0]).toEqual({ value: '', label: 'Any difficulty' });
     expect(DIFFICULTY_OPTIONS.map((option) => option.value)).toEqual(['', '1', '2', '3', '4', '5']);
+  });
+});
+
+describe('normalizeSearchQuery', () => {
+  it('trims and collapses internal whitespace', () => {
+    expect(normalizeSearchQuery('  nandi   hills  ')).toBe('nandi hills');
+  });
+
+  it('handles null, undefined and empty input safely', () => {
+    expect(normalizeSearchQuery(null)).toBe('');
+    expect(normalizeSearchQuery(undefined)).toBe('');
+    expect(normalizeSearchQuery('   ')).toBe('');
+  });
+});
+
+describe('filterPlacesByQuery', () => {
+  const places = [
+    {
+      name: 'Nandi Hills',
+      category: 'VIEWPOINT' as const,
+      shortDescription: 'Sunrise viewpoint above the clouds',
+    },
+    {
+      name: 'Skandagiri',
+      category: 'TREK' as const,
+      shortDescription: 'Night trek to a hill fort',
+    },
+    {
+      name: 'Hesaraghatta Lake',
+      category: 'LAKE' as const,
+      shortDescription: 'Birdwatching lake north of the city',
+    },
+  ];
+
+  it('returns all places for an empty query', () => {
+    expect(filterPlacesByQuery(places, '')).toHaveLength(3);
+    expect(filterPlacesByQuery(places, '   ')).toHaveLength(3);
+  });
+
+  it('matches by name, case-insensitively', () => {
+    expect(filterPlacesByQuery(places, 'NANDI')).toEqual([places[0]]);
+  });
+
+  it('matches by category label and raw category', () => {
+    expect(filterPlacesByQuery(places, 'lake')).toEqual([places[2]]);
+    expect(filterPlacesByQuery(places, 'trek')).toEqual([places[1]]);
+  });
+
+  it('matches by description text', () => {
+    expect(filterPlacesByQuery(places, 'sunrise')).toEqual([places[0]]);
+  });
+
+  it('requires every whitespace-separated term to match', () => {
+    expect(filterPlacesByQuery(places, 'night hill')).toEqual([places[1]]);
+    expect(filterPlacesByQuery(places, 'night lake')).toEqual([]);
   });
 });
 

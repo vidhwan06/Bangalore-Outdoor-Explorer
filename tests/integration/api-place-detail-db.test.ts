@@ -381,6 +381,7 @@ describe('GET /api/places/[slug] (real database)', () => {
           'description',
           'difficulty',
           'distanceMeters',
+          'elevationM',
           'hasNetwork',
           'hasParking',
           'hasWater',

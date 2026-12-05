@@ -104,6 +104,50 @@ export function formatRadius(meters: number): string {
 }
 
 // -----------------------------------------
+// Free-text query (homepage search handoff)
+// -----------------------------------------
+
+/** Collapses whitespace and trims a free-text search query. Empty -> ''. */
+export function normalizeSearchQuery(raw: string | null | undefined): string {
+  return (raw ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Minimal shape needed to match a place against a free-text query. */
+export interface SearchablePlace {
+  name: string;
+  category: PlaceCategory;
+  shortDescription: string | null;
+}
+
+/**
+ * Filters an already-fetched result set by a free-text query. Matches every
+ * whitespace-separated term against the place name, category label/raw value
+ * and short description, so the list and map always share one filtered set.
+ * An empty query returns the input unchanged (copy), never hides results.
+ */
+export function filterPlacesByQuery<T extends SearchablePlace>(
+  places: readonly T[],
+  rawQuery: string | null | undefined
+): T[] {
+  const normalized = normalizeSearchQuery(rawQuery).toLowerCase();
+  if (!normalized) return [...places];
+
+  const terms = normalized.split(' ');
+  return places.filter((place) => {
+    const haystack = [
+      place.name,
+      place.category,
+      PLACE_CATEGORY_LABELS[place.category] ?? place.category,
+      place.shortDescription ?? '',
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+// -----------------------------------------
 // Filter parsing (one source of truth for API filters)
 // -----------------------------------------
 

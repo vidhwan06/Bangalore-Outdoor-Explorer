@@ -13,9 +13,9 @@ describe('NearbyPlaceCard', () => {
     expect(screen.getByText('Trek')).toBeInTheDocument();
     expect(screen.getByText('Open')).toBeInTheDocument();
     expect(screen.getByText('A steep climb above the city')).toBeInTheDocument();
-    expect(screen.getByText('1.2 km away')).toBeInTheDocument();
+    expect(screen.getByText('1.2 km')).toBeInTheDocument();
     expect(screen.getByText('3/5 · Challenging')).toBeInTheDocument();
-    expect(screen.getByText('Verified source')).toBeInTheDocument();
+    expect(screen.getByText('Verified')).toBeInTheDocument();
   });
 
   it('renders community-submitted trust and permit status', () => {
@@ -28,14 +28,14 @@ describe('NearbyPlaceCard', () => {
       />
     );
 
-    expect(screen.getByText('Community submitted')).toBeInTheDocument();
+    expect(screen.getByText('Community')).toBeInTheDocument();
     expect(screen.getByText('Permit required')).toBeInTheDocument();
   });
 
   it('flags approximate locations', () => {
     render(<NearbyPlaceCard place={makeNearbyPlace({ visibilityLevel: 'PUBLIC_APPROXIMATE' })} />);
 
-    expect(screen.getByText('Location shown approximately')).toBeInTheDocument();
+    expect(screen.getByText('Approximate location')).toBeInTheDocument();
   });
 
   it('handles places without a description or difficulty', () => {
@@ -50,7 +50,7 @@ describe('NearbyPlaceCard', () => {
   it('renders sub-kilometre distances in metres', () => {
     render(<NearbyPlaceCard place={makeNearbyPlace({ distanceMeters: 800 })} />);
 
-    expect(screen.getByText('800 m away')).toBeInTheDocument();
+    expect(screen.getByText('800 m')).toBeInTheDocument();
   });
 
   it('links the place name to its details page', () => {

@@ -1,74 +1,130 @@
-// Category Explorer
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { placeCategorySchema, type PlaceCategory } from '@/lib/validation/schemas';
-
-const categoryMeta = [
-  { key: 'trek', label: 'Treks', icon: '🏔️', category: 'TREK' as PlaceCategory, color: 'primary' },
-  { key: 'waterfall', label: 'Waterfalls', icon: '💧', category: 'WATERFALL' as PlaceCategory, color: 'blue' },
-  { key: 'lake', label: 'Lakes', icon: '🏞️', category: 'LAKE' as PlaceCategory, color: 'cyan' },
-  { key: 'fort', label: 'Forts', icon: '🏰', category: 'FORT' as PlaceCategory, color: 'amber' },
-  { key: 'viewpoint', label: 'Viewpoints', icon: '🌄', category: 'VIEWPOINT' as PlaceCategory, color: 'orange' },
-  { key: 'camping', label: 'Camping', icon: '⛺', category: 'CAMPING' as PlaceCategory, color: 'green' },
-  { key: 'cycling', label: 'Cycling', icon: '🚴', category: 'CYCLING' as PlaceCategory, color: 'purple' },
-  { key: 'hidden_gem', label: 'Hidden Gems', icon: '✨', category: 'HIDDEN_GEM' as PlaceCategory, color: 'pink' },
-  { key: 'hike', label: 'Hikes', icon: '🥾', category: 'HIKE' as PlaceCategory, color: 'emerald' },
-  { key: 'mountain', label: 'Mountains', icon: '⛰️', category: 'MOUNTAIN' as PlaceCategory, color: 'rose' },
-  { key: 'forest', label: 'Forests', icon: '🌲', category: 'FOREST' as PlaceCategory, color: 'teal' },
-  { key: 'cave', label: 'Caves', icon: '🕳️', category: 'CAVE' as PlaceCategory, color: 'indigo' },
-  { key: 'scenic_drive', label: 'Scenic Drives', icon: '🛣️', category: 'SCENIC_DRIVE' as PlaceCategory, color: 'violet' },
-] as const;
+import type { PlaceCategory } from '@/lib/validation/schemas';
+import { PLACE_CATEGORY_ICONS } from '@/features/places/discovery';
+import { Icon } from '@/components/ui/Icon';
+import { ScenicPlaceholder } from '@/components/ui/ScenicPlaceholder';
 
 interface CategoryExplorerProps {
   categoryCounts: Record<string, number>;
 }
 
+interface CategoryCard {
+  key: string;
+  label: string;
+  description: string;
+  cta: string;
+  category: PlaceCategory;
+  badgeColor: string;
+  hoverRing: string;
+}
+
+const categories: CategoryCard[] = [
+  {
+    key: 'trek',
+    label: 'Trekking',
+    description: 'Ridge hikes, pre-dawn cloud walks & granite boulders.',
+    cta: 'View peaks',
+    category: 'TREK',
+    badgeColor: 'bg-primary-container text-on-primary-container',
+    hoverRing: 'hover:ring-primary-container/40',
+  },
+  {
+    key: 'waterfall',
+    label: 'Waterfalls',
+    description: 'Monsoon cascades, hidden gorges and natural plunge pools.',
+    cta: 'Find streams',
+    category: 'WATERFALL',
+    badgeColor: 'bg-secondary-container text-secondary',
+    hoverRing: 'hover:ring-secondary/40',
+  },
+  {
+    key: 'lake',
+    label: 'Lakes',
+    description: 'Glassy waters, tranquil shoreline camps, and bird wetlands.',
+    cta: 'Explore shores',
+    category: 'LAKE',
+    badgeColor: 'bg-surface-container-high text-on-surface-variant',
+    hoverRing: 'hover:ring-primary-container/40',
+  },
+  {
+    key: 'viewpoint',
+    label: 'Viewpoints',
+    description: '360-degree summits, dramatic fortress drops, sunset lookouts.',
+    cta: 'See lookouts',
+    category: 'VIEWPOINT',
+    badgeColor: 'bg-tertiary-container text-on-tertiary-container',
+    hoverRing: 'hover:ring-tertiary-container/40',
+  },
+  {
+    key: 'cycling',
+    label: 'Cycling',
+    description: 'Rustic gravel loops, elevation rollers, and tranquil tarmac.',
+    cta: 'View loops',
+    category: 'CYCLING',
+    badgeColor: 'bg-secondary-container text-secondary',
+    hoverRing: 'hover:ring-secondary/40',
+  },
+];
+
 export function CategoryExplorer({ categoryCounts }: CategoryExplorerProps) {
   return (
-    <section className="bg-background py-16 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="animate-in mb-12 text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl dark:text-surface-50">
-            Explore by Category
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-surface-600 dark:text-surface-400">
-            13 outdoor categories defined. Click a category to explore destinations within 50 km of Bengaluru.
+    <section className="w-full bg-surface-container-low py-space-2xl text-on-surface">
+      <div className="mx-auto w-full max-w-[1600px] px-margin md:px-margin-tablet lg:px-margin-desktop">
+        {/* Header */}
+        <div className="mb-space-xl flex flex-col gap-space-md md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-2 font-label-technical text-label-technical text-primary uppercase tracking-widest">
+              What do you want to explore?
+            </p>
+            <h2 className="font-headline-xl text-headline-xl text-on-surface">
+              Find your type of adventure.
+            </h2>
+          </div>
+          <p className="max-w-md font-body-lg text-body-lg text-on-surface-variant">
+            From misty granite hilltops to glassy tranquil lakes, choose an experience that matches
+            your weekend cadence.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-8">
-          {categoryMeta.map((cat) => {
+        {/* Category Cards */}
+        <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-5">
+          {categories.map((cat) => {
             const count = categoryCounts[cat.category] ?? 0;
             return (
               <Link
                 key={cat.key}
                 href={`/explore?category=${cat.key}`}
-                className="card-interactive group p-6 text-center transition-all duration-300 hover:scale-[1.02] hover:shadow-lg"
+                className={`group relative flex h-[420px] flex-col justify-end overflow-hidden rounded-xl bg-surface-container p-5 shadow-xl transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_12px_32px_rgba(199,232,91,0.15)] ring-1 ring-transparent ${cat.hoverRing}`}
               >
-                <div
-                  className={cn(
-                    'mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl text-3xl transition-transform duration-300 group-hover:scale-110',
-                    `bg-${cat.color}-100 dark:bg-${cat.color}-900/30`
-                  )}
-                >
-                  {cat.icon}
+                <ScenicPlaceholder
+                  className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-110"
+                  icon={PLACE_CATEGORY_ICONS[cat.category]}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent" />
+                <div className="relative z-10">
+                  <span
+                    className={`mb-2 inline-block rounded-full px-2.5 py-0.5 font-label-technical text-label-technical font-semibold ${cat.badgeColor}`}
+                  >
+                    {count > 0 ? `${count} place${count === 1 ? '' : 's'}` : 'Explore'}
+                  </span>
+                  <h3 className="font-headline-md text-headline-md text-on-surface transition-colors group-hover:text-primary">
+                    {cat.label}
+                  </h3>
+                  <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+                    {cat.description}
+                  </p>
+                  <div className="mt-4 flex items-center justify-between font-label-technical text-label-technical text-primary">
+                    <span>{cat.cta}</span>
+                    <Icon
+                      name="arrow-right"
+                      size={16}
+                      className="transition-transform group-hover:translate-x-1"
+                    />
+                  </div>
                 </div>
-                <h3 className="group-hover:text-primary font-semibold text-surface-900 transition-colors dark:text-surface-500 dark:group-hover:text-primary-400">
-                  {cat.label}
-                </h3>
-                <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">
-                  {count} place{count === 1 ? '' : 's'}
-                </p>
               </Link>
             );
           })}
-        </div>
-
-        <div className="animate-in mt-8 text-center">
-          <Link href="/explore" className="btn-outline inline-flex items-center gap-2">
-            View All Categories
-            <span aria-hidden="true">→</span>
-          </Link>
         </div>
       </div>
     </section>

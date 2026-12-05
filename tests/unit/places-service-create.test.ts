@@ -51,6 +51,7 @@ describe('Place Service - createPlace', () => {
       hasNetwork: false,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
     });
 
@@ -88,6 +89,7 @@ describe('Place Service - createPlace', () => {
       hasNetwork: false,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
     });
 
@@ -142,6 +144,7 @@ describe('Place Service - createPlace', () => {
       hasNetwork: false,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
     });
 
@@ -173,6 +176,7 @@ describe('Place Service - createPlace', () => {
       hasNetwork: false,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
     });
 

@@ -44,8 +44,10 @@ describe('HomePage featured places', () => {
 
     expect(getFeaturedPlaces).toHaveBeenCalledWith(8);
     expect(getCategoryCounts).toHaveBeenCalled();
-    expect(screen.getByText('Savandurga Hill')).toBeInTheDocument();
-    expect(screen.getByTitle('Distance from Bengaluru')).toHaveTextContent('50.0 km');
+    // The place name appears in both the hero floating card and the featured section
+    expect(screen.getAllByText('Savandurga Hill').length).toBeGreaterThan(0);
+    // Distance is displayed on the card (the mock provides distanceMeters: 50000)
+    expect(screen.getByText(/50.*km/)).toBeInTheDocument();
   });
 
   it('falls back to the empty state when the database is unavailable', async () => {
@@ -59,7 +61,7 @@ describe('HomePage featured places', () => {
     expect(
       screen.getByText('Featured destinations are temporarily unavailable.')
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Open Destinations Near Bengaluru' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Featured near Bengaluru' })).toBeInTheDocument();
     // The failure stays visible server-side.
     expect(consoleError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to load homepage data'),

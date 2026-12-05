@@ -211,6 +211,7 @@ const contractKeys = Object.entries(nearbyPlaceSchema.shape)
       hasNetwork: true,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
       description: null,
     };
@@ -382,6 +383,7 @@ describe('Place repository — primary photo resolution (no N+1)', () => {
             hasNetwork: false,
             permitRequired: false,
             trailDistanceKm: null,
+      elevationM: null,
             primaryPhotoUrl: null,
           }))
         );
@@ -446,6 +448,7 @@ describe('Place repository — primary photo resolution (no N+1)', () => {
             hasNetwork: false,
             permitRequired: false,
             trailDistanceKm: null,
+      elevationM: null,
             primaryPhotoUrl: 'https://example.com/0.jpg',
           },
         ]);
@@ -481,6 +484,7 @@ describe('Place repository — primary photo resolution (no N+1)', () => {
       hasNetwork: false,
       permitRequired: false,
       trailDistanceKm: null,
+      elevationM: null,
       primaryPhotoUrl: null,
     };
 

@@ -25,6 +25,7 @@ export function makePlaceDetail(overrides: Partial<PlaceDetailResult> = {}): Pla
     hasNetwork: true,
     permitRequired: false,
     trailDistanceKm: 5,
+    elevationM: 1450,
     // Resolved from PlacePhoto at query time; null when the place has no photos.
     primaryPhotoUrl: null,
     sources: [

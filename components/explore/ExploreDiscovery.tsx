@@ -8,12 +8,14 @@
 // always represent the same data, and every marker is produced by the central
 // privacy mapper (toMapPlacePoint) — the map never sees raw coordinates.
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { roundCoordinate } from '@/lib/utils';
 import {
   DEFAULT_RADIUS_METERS,
   DEFAULT_SEARCH_CENTER,
   SEARCH_RESULT_LIMIT,
+  filterPlacesByQuery,
+  normalizeSearchQuery,
   parseFilterValues,
   validateDiscoveryLocation,
 } from '@/features/places/discovery';
@@ -31,6 +33,7 @@ import type { PlaceCategory } from '@/lib/validation/schemas';
 import { DiscoveryControls, type DiscoveryFormValues } from './DiscoveryControls';
 import { DiscoveryHeader } from './DiscoveryHeader';
 import { DiscoveryResults, type DiscoveryStatus } from './DiscoveryResults';
+import { CategoryChips } from './CategoryChips';
 import { MapListToggle, type MapListView } from './MapListToggle';
 import type { DiscoveryOrigin, DiscoveryResultMode } from './NearbyPlaceCard';
 import { PlaceMap } from '@/components/map/PlaceMap';
@@ -38,10 +41,23 @@ import { PlaceMap } from '@/components/map/PlaceMap';
 export interface ExploreDiscoveryProps {
   /** Category preselected from the URL (e.g. /explore?category=trek). */
   initialCategory?: PlaceCategory;
+  /** Free-text query handed off from the homepage search (e.g. /explore?q=nandi). */
+  initialQuery?: string;
+  /**
+   * Real published-place counts per category (placeService.getCategoryCounts()
+   * via the server page). null/unknown → header metrics and chips render
+   * without numeric claims instead of inventing any.
+   */
+  categoryCounts?: Record<string, number> | null;
 }
 
-export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
+export function ExploreDiscovery({
+  initialCategory,
+  initialQuery,
+  categoryCounts = null,
+}: ExploreDiscoveryProps) {
   const [values, setValues] = useState<DiscoveryFormValues>({
+    query: normalizeSearchQuery(initialQuery),
     latitude: String(DEFAULT_SEARCH_CENTER.latitude),
     longitude: String(DEFAULT_SEARCH_CENTER.longitude),
     radiusMeters: DEFAULT_RADIUS_METERS,
@@ -50,7 +66,9 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
   });
 
   const [status, setStatus] = useState<DiscoveryStatus>('idle');
-  const [places, setPlaces] = useState<NearbyPlace[]>([]);
+  // Raw result set from the API; the visible list/map is derived from this
+  // through the free-text query filter so both always show the same places.
+  const [allPlaces, setAllPlaces] = useState<NearbyPlace[]>([]);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ latitude?: string; longitude?: string }>({});
@@ -61,12 +79,27 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
   const [fitBoundsDone, setFitBoundsDone] = useState(false);
   // Mobile map/list view state. Default to 'list' on mobile for better initial UX.
   const [mobileView, setMobileView] = useState<MapListView>('list');
+  // The map is permanently visible on desktop (lg+); on mobile it only shows
+  // in Map view. This feeds PlaceMap's isVisible so it never measures or fits
+  // a hidden (display:none -> 0x0) container.
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener('change', update);
+    return () => mediaQuery.removeEventListener('change', update);
+  }, []);
 
   // Guards result application across both flows: whichever request settles
   // last in *intent* order wins — an older response can never overwrite a
   // newer one (see runSearch / handleViewportResults).
   const resultsSequenceRef = useRef(0);
   const hasInitialFitRunRef = useRef(false);
+  // Last settled map viewport — lets the category chips refilter viewport
+  // results immediately, without waiting for the next map move.
+  const lastBoundsRef = useRef<MapBounds | null>(null);
 
   const handleValuesChange = useCallback((patch: Partial<DiscoveryFormValues>) => {
     setValues((previous) => ({ ...previous, ...patch }));
@@ -81,7 +114,7 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
 
   /** Single place both flows write results through. */
   const applyResults = useCallback((response: NearbyPlacesResponse, mode: DiscoveryResultMode) => {
-    setPlaces(response.data);
+    setAllPlaces(response.data);
     setTotalCount(response.pagination.count);
     setStatus('success');
     setResultMode(mode);
@@ -105,7 +138,7 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
       resultsSequenceRef.current += 1;
       if (isLoadMore) {
         // Append new results to existing places
-        setPlaces((prev) => [...prev, ...response.data]);
+        setAllPlaces((prev) => [...prev, ...response.data]);
         setTotalCount(response.pagination.count);
         setStatus('success');
         setResultMode('bounds');
@@ -131,54 +164,83 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
     cancel: cancelViewportSearch,
   } = viewportSearch;
 
-  const runSearch = useCallback(async () => {
-    const validated = validateDiscoveryLocation({
-      latitude: values.latitude,
-      longitude: values.longitude,
-    });
-    if (!validated.valid) {
-      setFieldErrors(validated.fieldErrors);
-      return;
-    }
-
-    // A new radius search supersedes pending/in-flight viewport work.
-    cancelViewportSearch();
-    const sequence = ++resultsSequenceRef.current;
-
-    setFieldErrors({});
-    setLocationMessage(null);
-    setErrorMessage(null);
-    setStatus('loading');
-
-    const filters = parseFilterValues({ category: values.category, difficulty: values.difficulty });
-
-    try {
-      const response = await fetchNearbyPlaces({
-        lat: validated.latitude,
-        lng: validated.longitude,
-        radiusMeters: values.radiusMeters,
-        limit: SEARCH_RESULT_LIMIT,
-        category: filters.category,
-        difficulty: filters.difficulty,
+  /** Radius search against an explicit set of form values. */
+  const executeSearch = useCallback(
+    async (nextValues: DiscoveryFormValues) => {
+      const validated = validateDiscoveryLocation({
+        latitude: nextValues.latitude,
+        longitude: nextValues.longitude,
       });
-      if (sequence !== resultsSequenceRef.current) {
-        return; // a newer result set landed while this search was in flight
-      }
-      applyResults(response, 'radius');
-      setSearchOrigin({ lat: validated.latitude, lng: validated.longitude });
-    } catch (error) {
-      if (sequence !== resultsSequenceRef.current) {
+      if (!validated.valid) {
+        setFieldErrors(validated.fieldErrors);
         return;
       }
-      const code = error instanceof NearbyApiError ? error.code : 'http';
-      setErrorMessage(NEARBY_ERROR_MESSAGES[code]);
-      setStatus('error');
-    }
-  }, [values, applyResults, cancelViewportSearch]);
+
+      // A new radius search supersedes pending/in-flight viewport work.
+      cancelViewportSearch();
+      const sequence = ++resultsSequenceRef.current;
+
+      setFieldErrors({});
+      setLocationMessage(null);
+      setErrorMessage(null);
+      setStatus('loading');
+
+      const filters = parseFilterValues({
+        category: nextValues.category,
+        difficulty: nextValues.difficulty,
+      });
+
+      try {
+        const response = await fetchNearbyPlaces({
+          lat: validated.latitude,
+          lng: validated.longitude,
+          radiusMeters: nextValues.radiusMeters,
+          limit: SEARCH_RESULT_LIMIT,
+          category: filters.category,
+          difficulty: filters.difficulty,
+        });
+        if (sequence !== resultsSequenceRef.current) {
+          return; // a newer result set landed while this search was in flight
+        }
+        applyResults(response, 'radius');
+        setSearchOrigin({ lat: validated.latitude, lng: validated.longitude });
+      } catch (error) {
+        if (sequence !== resultsSequenceRef.current) {
+          return;
+        }
+        const code = error instanceof NearbyApiError ? error.code : 'http';
+        setErrorMessage(NEARBY_ERROR_MESSAGES[code]);
+        setStatus('error');
+      }
+    },
+    [applyResults, cancelViewportSearch]
+  );
+
+  /** Radius search with the current form values (form submit / retry). */
+  const runSearch = useCallback(() => executeSearch(values), [executeSearch, values]);
+
+  // Visible results: one filtered set feeds both the list and the map so they
+  // can never disagree when a free-text query is active.
+  const places = useMemo(
+    () => filterPlacesByQuery(allPlaces, values.query),
+    [allPlaces, values.query]
+  );
+  const activeQuery = normalizeSearchQuery(values.query);
+
+  // Homepage handoff: run the search once when arriving with a query so the
+  // submitted term is not silently discarded (the explorer starts idle otherwise).
+  const autoSearchRanRef = useRef(false);
+  useEffect(() => {
+    if (autoSearchRanRef.current) return;
+    if (!activeQuery) return;
+    autoSearchRanRef.current = true;
+    void executeSearch(values);
+  }, [activeQuery, executeSearch, values]);
 
   /** Map viewport settled -> debounced bounds search with the active filters. */
   const handleBoundsChange = useCallback(
     (bounds: MapBounds) => {
+      lastBoundsRef.current = bounds;
       const filters = parseFilterValues({
         category: values.category,
         difficulty: values.difficulty,
@@ -191,6 +253,37 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
       });
     },
     [values.category, values.difficulty, scheduleViewportSearch]
+  );
+
+  /**
+   * Category chip pressed: apply the filter immediately (chips are one-tap).
+   * In viewport mode the current map view is refiltered; otherwise a radius
+   * search runs with the patched values — no stale-closure forms, the patched
+   * value set is passed through explicitly.
+   */
+  const handleCategorySelect = useCallback(
+    (category: PlaceCategory | '') => {
+      const nextValues = { ...values, category };
+      setValues(nextValues);
+      setFieldErrors({});
+
+      const bounds = lastBoundsRef.current;
+      if (resultMode === 'bounds' && bounds) {
+        const filters = parseFilterValues({
+          category: nextValues.category,
+          difficulty: nextValues.difficulty,
+        });
+        scheduleViewportSearch({
+          ...bounds,
+          limit: SEARCH_RESULT_LIMIT,
+          category: filters.category,
+          difficulty: filters.difficulty,
+        });
+        return;
+      }
+      void executeSearch(nextValues);
+    },
+    [values, resultMode, executeSearch, scheduleViewportSearch]
   );
 
   const handleUseCurrentLocation = useCallback(() => {
@@ -237,9 +330,9 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
 
   return (
     <div className="min-h-screen">
-      <DiscoveryHeader />
+      <DiscoveryHeader counts={categoryCounts} />
 
-      <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1600px] px-margin pb-16 pt-space-md md:px-margin-tablet lg:px-margin-desktop">
         <DiscoveryControls
           values={values}
           onValuesChange={handleValuesChange}
@@ -250,6 +343,13 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
           locationMessage={locationMessage}
         />
 
+        {/* One-tap category chips — same `category` filter, no new API surface */}
+        <CategoryChips
+          value={values.category}
+          counts={categoryCounts}
+          onSelect={handleCategorySelect}
+        />
+
         {/* Mobile Map/List toggle — hidden on desktop */}
         <MapListToggle
           view={mobileView}
@@ -257,13 +357,21 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
           hasMapResults={mapPlaces.some((p) => p.location.kind !== 'unavailable')}
         />
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-          {/* List view — visible on mobile when mobileView='list', always visible on desktop */}
-          <div className={mobileView === 'map' ? 'lg:block hidden' : 'block'}>
+        {/* Split view: 5/12 list · 7/12 map on desktop */}
+        <div className="mt-6 grid grid-cols-1 items-start gap-gutter-desktop lg:grid-cols-12">
+          {/* List view — 5/12 on desktop */}
+          <div className={`lg:col-span-5 ${mobileView === 'map' ? 'hidden lg:block' : 'block'}`}>
             <DiscoveryResults
               status={status}
               places={places}
-              totalCount={resultMode === 'bounds' ? viewportTotalCount : totalCount}
+              query={activeQuery || undefined}
+              totalCount={
+                activeQuery
+                  ? places.length
+                  : resultMode === 'bounds'
+                    ? viewportTotalCount
+                    : totalCount
+              }
               radiusMeters={values.radiusMeters}
               origin={searchOrigin}
               errorMessage={errorMessage}
@@ -278,8 +386,11 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
             />
           </div>
 
-          {/* Map view — visible on mobile when mobileView='map', always visible on desktop */}
-          <aside aria-label="Map" className={mobileView === 'list' ? 'lg:block hidden' : 'hidden lg:block'}>
+          {/* Map view — 7/12 on desktop, full width in mobile Map view */}
+          <aside
+            aria-label="Map"
+            className={`lg:col-span-7 ${mobileView === 'list' ? 'hidden lg:block' : 'block'}`}
+          >
             {viewportStatus === 'error' && viewportErrorMessage && (
               <div
                 role="alert"
@@ -295,19 +406,24 @@ export function ExploreDiscovery({ initialCategory }: ExploreDiscoveryProps) {
                 </button>
               </div>
             )}
-            <PlaceMap
-              places={mapPlaces}
-              center={mapCenter}
-              zoom={10}
-              selectedPlaceId={selectedPlaceId}
-              onPlaceSelect={setSelectedPlaceId}
-              onBoundsChange={handleBoundsChange}
-              loading={viewportStatus === 'loading'}
-              fitBounds={fitBoundsDone}
-              onFitBoundsComplete={() => setFitBoundsDone(false)}
-              isVisible={mobileView === 'map'}
-              className="h-full min-h-[24rem]"
-            />
+            {/* Definite-height wrapper: the map box resolves 100% against this
+                (grid stretch alone is not enough while items-start is set), so
+                .leaflet-container never collapses to 0px. */}
+            <div className="h-[26rem] lg:h-[44rem]">
+              <PlaceMap
+                places={mapPlaces}
+                center={mapCenter}
+                zoom={10}
+                selectedPlaceId={selectedPlaceId}
+                onPlaceSelect={setSelectedPlaceId}
+                onBoundsChange={handleBoundsChange}
+                loading={viewportStatus === 'loading'}
+                fitBounds={fitBoundsDone}
+                onFitBoundsComplete={() => setFitBoundsDone(false)}
+                isVisible={isDesktop || mobileView === 'map'}
+                className="rounded-xl border border-outline-variant/20 bg-surface-subtle shadow-xl"
+              />
+            </div>
           </aside>
         </div>
       </div>

@@ -23,6 +23,7 @@ export function makeNearbyPlace(overrides: Partial<NearbyPlace> = {}): NearbyPla
     hasNetwork: true,
     permitRequired: false,
     trailDistanceKm: 5,
+    elevationM: 1450,
     primaryPhotoUrl: null,
     ...overrides,
   };

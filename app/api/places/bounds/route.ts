@@ -7,6 +7,11 @@ import { boundsPlacesQuerySchema } from './schema';
 import { placeService } from '@/features/places/services';
 import { handleApiError, rateLimiters } from '@/lib/security';
 
+// Reads request.nextUrl.searchParams and rate-limits per request, so this
+// handler must always run dynamically. Without this declaration the build
+// tries to evaluate it statically and logs DYNAMIC_SERVER_USAGE.
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     // Apply rate limiting (same limiter as the nearby search)

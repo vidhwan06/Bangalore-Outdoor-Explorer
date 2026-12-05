@@ -1,6 +1,8 @@
-// Place card for discovery results.
-// Renders only fields the discovery endpoints actually return
-// and links each result to its details page.
+// Place card for discovery results — Stitch-style hierarchy:
+// media tile (real photo, or a category tile when no photo exists — never
+// stock imagery), category/status badges, title, distance + difficulty meta,
+// description, and a trust/precision footer with a View Details affordance.
+// Renders only fields the discovery endpoints actually return.
 
 import Link from 'next/link';
 import { calculateDistance, cn, formatDistance } from '@/lib/utils';
@@ -10,6 +12,8 @@ import {
   PLACE_CATEGORY_LABELS,
 } from '@/features/places/discovery';
 import type { NearbyPlace } from '@/features/places/nearby';
+import { Icon } from '@/components/ui/Icon';
+import { SafeImage } from '@/components/ui/SafeImage';
 
 const STATUS_LABELS: Record<NearbyPlace['status'], string> = {
   OPEN: 'Open',
@@ -30,11 +34,11 @@ const STATUS_CLASSES: Record<NearbyPlace['status'], string> = {
 };
 
 const TRUST_LABELS: Record<NearbyPlace['trustLevel'], string> = {
-  VERIFIED: 'Verified source',
-  COMMUNITY_SUBMITTED: 'Community submitted',
-  INFORMATION_OUTDATED: 'Information outdated',
-  CLOSED_RESTRICTED: 'Closed / restricted',
-  UNDER_REVIEW: 'Under review',
+  VERIFIED: 'Verified',
+  COMMUNITY_SUBMITTED: 'Community',
+  INFORMATION_OUTDATED: 'Outdated',
+  CLOSED_RESTRICTED: 'Restricted',
+  UNDER_REVIEW: 'Review',
 };
 
 const TRUST_CLASSES: Record<NearbyPlace['trustLevel'], string> = {
@@ -95,72 +99,114 @@ export function NearbyPlaceCard({
         : null
       : place.distanceMeters;
 
+  const href = buildPlaceHref(place.slug, origin);
+  const handleSelect = onSelect ? () => onSelect(place.id) : undefined;
+
   return (
     <article
       className={cn(
-        'card p-4',
+        'group rounded-lg border border-outline-variant/20 bg-surface-container p-3 shadow-sm transition-all duration-200 sm:p-4',
         onSelect && 'cursor-pointer',
-        selected && 'ring-2 ring-primary-600 ring-offset-2 dark:ring-offset-gray-900'
+        selected && 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container'
       )}
       aria-label={place.name}
       aria-current={selected ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
-      onClick={onSelect ? () => onSelect(place.id) : undefined}
+      onClick={handleSelect}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span className="badge-primary truncate text-xs">
-          <span aria-hidden="true">{PLACE_CATEGORY_ICONS[place.category]}</span>
-          {PLACE_CATEGORY_LABELS[place.category]}
-        </span>
-        <span className={cn('badge shrink-0 text-xs', STATUS_CLASSES[place.status])}>
-          {STATUS_LABELS[place.status]}
-        </span>
+      <div className="flex gap-3">
+        {/* Media tile — real photo when one exists, category tile otherwise */}
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-surface-elevated sm:h-24 sm:w-24">
+          <SafeImage
+            src={place.primaryPhotoUrl}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+            fallback={
+              <div
+                aria-hidden="true"
+                className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-container/25 via-surface-panel to-surface-elevated text-2xl"
+              >
+                {PLACE_CATEGORY_ICONS[place.category]}
+              </div>
+            }
+          />
+          {place.elevationM !== null && (
+            <span className="absolute bottom-1 left-1 rounded bg-surface-canvas/85 px-1.5 py-0.5 text-[10px] font-semibold text-on-surface">
+              {place.elevationM.toLocaleString()} m
+            </span>
+          )}
+        </div>
+
+        {/* Content column */}
+        <div className="min-w-0 flex-1">
+          {/* Category + Status row */}
+          <div className="flex items-start justify-between gap-2">
+            <span className="badge-primary truncate text-xs">
+              <span aria-hidden="true">{PLACE_CATEGORY_ICONS[place.category]}</span>
+              {PLACE_CATEGORY_LABELS[place.category]}
+            </span>
+            <span className={cn('badge shrink-0 text-xs', STATUS_CLASSES[place.status])}>
+              {STATUS_LABELS[place.status]}
+            </span>
+          </div>
+
+          {/* Place name */}
+          <h3 className="mt-2 font-headline-sm text-headline-sm font-semibold text-on-surface">
+            <Link href={href} className="transition-colors hover:text-primary" onFocus={handleSelect}>
+              {place.name}
+            </Link>
+          </h3>
+
+          {/* Distance + Difficulty row */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+            {distanceMeters !== null && (
+              <span className="flex items-center gap-1" title="Distance from your starting point">
+                <Icon name="route" size={14} />
+                {formatDistance(distanceMeters)}
+              </span>
+            )}
+            {place.difficulty !== null && (
+              <span
+                className={cn(
+                  'badge',
+                  place.difficulty <= 2 && 'difficulty-easy',
+                  place.difficulty === 3 && 'difficulty-moderate',
+                  place.difficulty >= 4 && 'difficulty-strenuous'
+                )}
+                title={`Difficulty ${place.difficulty} of 5`}
+              >
+                {place.difficulty}/5 · {DIFFICULTY_LABELS[place.difficulty] ?? 'Unrated'}
+              </span>
+            )}
+          </div>
+
+          {/* Description */}
+          {place.shortDescription && (
+            <p className="mt-2 font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+              {place.shortDescription}
+            </p>
+          )}
+        </div>
       </div>
 
-      <h3 className="mt-3 text-base font-semibold text-surface-900 dark:text-surface-50">
-        <Link
-          href={buildPlaceHref(place.slug, origin)}
-          className="transition-colors hover:text-primary-600 dark:hover:text-primary-400"
-          onFocus={onSelect ? () => onSelect(place.id) : undefined}
-        >
-          {place.name}
-        </Link>
-      </h3>
-
-      {place.shortDescription && (
-        <p className="mt-1 text-sm text-surface-600 dark:text-surface-400">
-          {place.shortDescription}
-        </p>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-surface-500 dark:text-surface-400">
-        {distanceMeters !== null && (
-          <span title="Distance from your starting point">
-            {formatDistance(distanceMeters)} away
-          </span>
-        )}
-        {place.difficulty !== null && (
-          <span
-            className={cn('badge difficulty-' + place.difficulty)}
-            title={`Difficulty ${place.difficulty} of 5`}
-          >
-            {place.difficulty}/5 · {DIFFICULTY_LABELS[place.difficulty] ?? 'Unrated'}
-          </span>
-        )}
-      </div>
-
-      <div className="border-border mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+      {/* Footer: trust + location precision + details affordance */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-outline-variant/15 pt-3">
         <span
           className={cn('badge text-xs', TRUST_CLASSES[place.trustLevel])}
           title="How much this entry can be trusted"
         >
           {TRUST_LABELS[place.trustLevel]}
         </span>
-        {approximate && (
-          <span className="text-xs text-surface-500 dark:text-surface-400">
-            Location shown approximately
-          </span>
-        )}
+        {approximate && <span className="text-xs text-outline">Approximate location</span>}
+        <Link
+          href={href}
+          className="ml-auto flex items-center gap-1 text-xs font-semibold text-primary transition-colors group-hover:text-primary-container"
+          onFocus={handleSelect}
+        >
+          View Details
+          <span aria-hidden="true">→</span>
+        </Link>
       </div>
     </article>
   );

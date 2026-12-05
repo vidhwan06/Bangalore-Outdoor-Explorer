@@ -573,6 +573,8 @@
   /* Leaflet map overrides */
   .leaflet-container {
     @apply font-body;
+    /* Dark canvas behind the tiles while they load (leaflet defaults to light grey) */
+    background-color: #0b1110 !important;
   }
 
   .leaflet-popup-content-wrapper {

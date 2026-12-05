@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 const features = [
   {
     icon: '✅',
-    title: 'Verified Sources & Trust Scores',
+    title: 'Source References & Trust Levels',
     description:
-      'Official sources tracked per destination. Every place has a trust level (Verified, Community Submitted, etc.) and trust score.',
+      'Source references are stored per destination where available. Each record carries a trust level (Verified, Community Submitted, etc.) and trust score.',
     color: 'green',
   },
   {
@@ -39,9 +39,9 @@ const features = [
   },
   {
     icon: '📸',
-    title: 'Photos & Official Sources',
+    title: 'Photos & Provenance',
     description:
-      'Multiple photos per destination with primary image. Verified official sources linked with contact details.',
+      'Photos are shown only when a licensed, attributed image exists for the destination. A neutral placeholder is used otherwise.',
     color: 'indigo',
   },
   {

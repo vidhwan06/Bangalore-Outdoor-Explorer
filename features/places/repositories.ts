@@ -61,6 +61,7 @@ export interface PlaceResult {
   hasNetwork: boolean;
   permitRequired: boolean;
   trailDistanceKm: number | null;
+  elevationM: number | null;
   /**
    * URL of the place's primary photo, derived from PlacePhoto at query time.
    * NULL when the place has no photos. Never stored on the Place row.
@@ -180,6 +181,7 @@ export async function findNearbyPlaces(
       "hasNetwork",
       "permitRequired",
       "trailDistanceKm",
+      "elevationM",
       ${PRIMARY_PHOTO_SELECT_ITEM}
     FROM "Place" p
     ${primaryPhotoLateralSQL('p')}
@@ -252,6 +254,7 @@ export async function findPlacesInBounds(
       "hasNetwork",
       "permitRequired",
       "trailDistanceKm",
+      "elevationM",
       ${PRIMARY_PHOTO_SELECT_ITEM}
     FROM "Place" p
     ${primaryPhotoLateralSQL('p')}
@@ -313,6 +316,7 @@ export async function findPlaceById(id: string): Promise<PlaceResult | null> {
       "hasNetwork",
       "permitRequired",
       "trailDistanceKm",
+      "elevationM",
       ${PRIMARY_PHOTO_SELECT_ITEM}
     FROM "Place" p
     ${primaryPhotoLateralSQL('p')}
@@ -350,6 +354,7 @@ export async function findPlaceBySlug(slug: string): Promise<PlaceDetailResult |
       "hasNetwork",
       "permitRequired",
       "trailDistanceKm",
+      "elevationM",
       ${PRIMARY_PHOTO_SELECT_ITEM}
     FROM "Place" p
     ${primaryPhotoLateralSQL('p')}

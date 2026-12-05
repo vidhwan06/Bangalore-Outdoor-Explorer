@@ -1,3 +1,5 @@
+'use client';
+
 // Search & filter controls for the discovery page.
 // Presentational only — values and handlers come from the container component.
 
@@ -12,6 +14,7 @@ import {
 } from '@/features/places/discovery';
 
 export interface DiscoveryFormValues {
+  query: string;
   latitude: string;
   longitude: string;
   radiusMeters: number;
@@ -41,7 +44,7 @@ export function DiscoveryControls({
   return (
     <form
       aria-label="Search and filters"
-      className="card p-4 md:p-6"
+      className="rounded bg-surface-container p-4 shadow-sm md:p-6"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -49,11 +52,21 @@ export function DiscoveryControls({
       }}
     >
       <fieldset className="m-0 border-0 p-0">
-        <legend className="p-0 text-sm font-semibold text-surface-900 dark:text-surface-50">
+        <legend className="p-0 text-sm font-semibold text-on-surface">
           Starting point &amp; filters
         </legend>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="md:col-span-2 lg:col-span-4">
+            <Input
+              label="Search destinations"
+              type="search"
+              value={values.query}
+              placeholder="Search by name, category or description (e.g. waterfall)"
+              onChange={(event) => onValuesChange({ query: event.target.value })}
+            />
+          </div>
+
           <Input
             label="Latitude"
             type="number"
@@ -102,23 +115,36 @@ export function DiscoveryControls({
             onChange={(event) => onValuesChange({ difficulty: event.target.value })}
           />
 
-          <div className="flex flex-wrap items-start gap-2 md:col-span-2 lg:col-span-3">
-            <Button type="submit" className="btn-primary" loading={isLoading} aria-busy={isLoading}>
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-start md:col-span-2 lg:col-span-3">
+            <Button
+              type="submit"
+              variant="primary"
+              className="btn-primary w-full sm:w-auto"
+              loading={isLoading}
+              aria-busy={isLoading}
+            >
               Search places
             </Button>
-            <Button type="button" className="btn-outline" onClick={onUseCurrentLocation}>
+            {/* Explicit text colour: the generic Button base sets a dark
+                foreground that has poor contrast on the transparent outline. */}
+            <Button
+              type="button"
+              variant="outline"
+              className="btn-outline w-full text-on-surface sm:w-auto"
+              onClick={onUseCurrentLocation}
+            >
               Use current location
             </Button>
           </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p className="text-xs text-surface-500 dark:text-surface-400">
+          <p className="text-xs text-outline">
             Defaults to central Bengaluru. Coordinates are in decimal degrees; maximum radius is{' '}
             {MAX_RADIUS_METERS / 1000}&nbsp;km.
           </p>
           {locationMessage && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-error">
               {locationMessage}
             </p>
           )}
